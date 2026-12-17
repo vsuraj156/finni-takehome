@@ -39,6 +39,8 @@ export interface ListParams {
   order?: "asc" | "desc";
   page?: number;
   pageSize?: number;
+  /** Return the page that contains this patient id (server overrides `page`). */
+  focus?: string;
 }
 
 export interface ListResult {

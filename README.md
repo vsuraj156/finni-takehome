@@ -36,7 +36,7 @@ SQLite  (prisma/dev.db)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/patients` | List. Query: `q`, `status`, `sort`, `order`, `page`, `pageSize` |
+| `GET` | `/api/patients` | List. Query: `q`, `status`, `sort`, `order`, `page`, `pageSize`, `focus` |
 | `POST` | `/api/patients` | Create |
 | `GET` | `/api/patients/:id` | Read one |
 | `PATCH` | `/api/patients/:id` | Partial update |
@@ -66,6 +66,8 @@ Where things live:
 **Validation happens on both sides.** The form gives instant feedback, but the API is the source of truth and re-validates everything. If the server rejects something, those messages are mapped back onto the form fields.
 
 **Search and list.** Search is debounced and runs server-side (name, city, ZIP; every word must match). Status filter, sortable columns and pagination are also server-side, so the list scales past the seed data. Sorting has an `id` tiebreaker so pages stay stable.
+
+**Add/edit feedback.** The list is alphabetical and paginated, so a new patient can land on a later page. After a save the UI passes `focus=<id>` and the API returns the page that contains that patient under the current search/filter/sort. The UI jumps there, scrolls the row into view and flashes it green, and shows a toast with a "View" button. (Filters are cleared on add so the new row can't be hidden.) Animations respect `prefers-reduced-motion`.
 
 **Blank optional fields become `null`**, and on `PATCH` an omitted field is left alone while an empty string clears it.
 

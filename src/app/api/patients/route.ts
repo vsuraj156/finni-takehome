@@ -14,14 +14,17 @@ const listQuerySchema = z.object({
   order: z.enum(["asc", "desc"]).default("asc"),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  // If set, return the page that contains this patient (overrides `page`).
+  focus: z.string().min(1).optional(),
 });
 
-// GET /api/patients?q=&status=&sort=&order=&page=&pageSize=
+// GET /api/patients?q=&status=&sort=&order=&page=&pageSize=&focus=
 export async function GET(req: Request) {
   const params = Object.fromEntries(new URL(req.url).searchParams);
   const parsed = listQuerySchema.safeParse(params);
   if (!parsed.success) return validationError(parsed.error);
-  const { q, status, sort, order, page, pageSize } = parsed.data;
+  const { q, status, sort, order, pageSize, focus } = parsed.data;
+  let page = parsed.data.page;
 
   const where: Prisma.PatientWhereInput = {};
   if (status) where.status = status;
@@ -36,6 +39,30 @@ export async function GET(req: Request) {
         { zip: { contains: term } },
       ],
     }));
+  }
+
+  if (focus) {
+    // Rank = how many matching rows sort before the target, using the same
+    // (sort field, id) ordering as the query below. Unknown/filtered-out ids
+    // are ignored and the requested page is used.
+    const target = await db.patient.findFirst({ where: { AND: [where, { id: focus }] } });
+    if (target) {
+      const value = target[sort];
+      const before = await db.patient.count({
+        where: {
+          AND: [
+            where,
+            {
+              OR: [
+                { [sort]: { [order === "asc" ? "lt" : "gt"]: value } },
+                { [sort]: value, id: { lt: target.id } },
+              ],
+            },
+          ],
+        },
+      });
+      page = Math.floor(before / pageSize) + 1;
+    }
   }
 
   const [total, rows] = await Promise.all([

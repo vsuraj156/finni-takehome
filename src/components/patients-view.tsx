@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError, patientsApi, type ListResult } from "@/lib/client";
 import { PATIENT_STATUSES, STATUS_LABELS, type Patient, type PatientStatus } from "@/lib/patient-schema";
 import { Modal } from "./modal";
 import { PatientForm } from "./patient-form";
 import { StatusBadge } from "./status-badge";
+import { Toast } from "./toast";
 
 const PAGE_SIZE = 10;
 
 type SortKey = "lastName" | "dateOfBirth" | "status" | "createdAt";
+type ToastState = { id: number; message: string; patient?: Patient } | null;
 type ModalState =
   | { kind: "create" }
   | { kind: "view" | "edit" | "delete"; patient: Patient }
@@ -43,22 +45,37 @@ export function PatientsView() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [modal, setModal] = useState<ModalState>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState>(null);
+  // Row to flash after an add/edit, and a one-shot request for the API to
+  // tell us which page that row is on.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  const focusRef = useRef<string | null>(null);
 
   // Debounce the search box so we don't hit the API on every keystroke.
   useEffect(() => {
-    const t = setTimeout(() => { setQ(search.trim()); setPage(1); }, 250);
+    const next = search.trim();
+    if (next === q) return;
+    const t = setTimeout(() => { setQ(next); setPage(1); }, 250);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [search, q]);
 
   const queryKey = JSON.stringify([q, status, sort, order, page, reloadKey]);
   const loading = settledKey !== queryKey;
 
   useEffect(() => {
     const controller = new AbortController();
+    const focus = focusRef.current ?? undefined;
     patientsApi
-      .list({ q, status, sort, order, page, pageSize: PAGE_SIZE }, controller.signal)
-      .then((r) => { setResult(r); setError(null); })
+      .list({ q, status, sort, order, page, pageSize: PAGE_SIZE, focus }, controller.signal)
+      .then((r) => {
+        setResult(r);
+        setError(null);
+        if (focus) {
+          // Cleared only on success so StrictMode's double-run / aborts don't lose it.
+          focusRef.current = null;
+          if (r.page !== page) setPage(r.page);
+        }
+      })
       .catch((err) => {
         if (err instanceof DOMException && err.name === "AbortError") return;
         setError(err instanceof Error ? err.message : "Failed to load patients");
@@ -67,14 +84,25 @@ export function PatientsView() {
     return () => controller.abort();
   }, [queryKey, q, status, sort, order, page]);
 
+  // Fade the highlight after a few seconds.
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
+    if (!highlightId) return;
+    const t = setTimeout(() => setHighlightId(null), 4000);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [highlightId]);
+
+  // Scroll the highlighted row into view once it's rendered (it may arrive on a later page).
+  useEffect(() => {
+    if (!highlightId) return;
+    const row = document.querySelector(`[data-patient-id="${highlightId}"]`);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    row?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+  }, [highlightId, result]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
   const closeModal = useCallback(() => setModal(null), []);
+  const closeToast = useCallback(() => setToast(null), []);
+  const showToast = (message: string, patient?: Patient) => setToast({ id: Date.now(), message, patient });
 
   function toggleSort(key: SortKey) {
     if (sort === key) setOrder((o) => (o === "asc" ? "desc" : "asc"));
@@ -154,7 +182,7 @@ export function PatientsView() {
                 ))}</tr>
               ))}
               {result?.data.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50/70">
+                <tr key={p.id} data-patient-id={p.id} className={p.id === highlightId ? "row-highlight" : "hover:bg-slate-50/70"}>
                   <td className="px-4 py-3">
                     <button onClick={() => setModal({ kind: "view", patient: p })} className="text-left font-medium text-slate-900 hover:text-indigo-600">
                       {p.lastName}, {p.firstName}{p.middleName ? ` ${p.middleName[0]}.` : ""}
@@ -204,9 +232,13 @@ export function PatientsView() {
             onSubmit={async (values) => {
               const created = await patientsApi.create(values);
               closeModal();
-              // Clear filters so the new patient is visible.
-              setSearch(""); setStatus(""); reload();
-              setToast(`Added ${fullName(created)}`);
+              // Clear filters (immediately, not via the debounce) so the new patient
+              // is visible, then have the API find which page they landed on.
+              setSearch(""); setQ(""); setStatus(""); setPage(1);
+              focusRef.current = created.id;
+              setHighlightId(created.id);
+              reload();
+              showToast(`${fullName(created)} was added`, created);
             }}
           />
         </Modal>
@@ -219,8 +251,12 @@ export function PatientsView() {
             onCancel={closeModal}
             onSubmit={async (values) => {
               const updated = await patientsApi.update(modal.patient.id, values);
-              closeModal(); reload();
-              setToast(`Saved ${fullName(updated)}`);
+              closeModal();
+              // An edit can move the row (e.g. a new last name), so follow it.
+              focusRef.current = updated.id;
+              setHighlightId(updated.id);
+              reload();
+              showToast(`${fullName(updated)} was updated`, updated);
             }}
           />
         </Modal>
@@ -254,13 +290,19 @@ export function PatientsView() {
             // If that emptied the last page, step back one.
             if (result && result.data.length === 1 && page > 1) setPage(page - 1);
             reload();
-            setToast(`Deleted ${fullName(modal.patient)}`);
+            showToast(`${fullName(modal.patient)} was deleted`);
           }}
         />
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg">{toast}</div>
+        <Toast
+          key={toast.id}
+          message={toast.message}
+          actionLabel={toast.patient ? "View" : undefined}
+          onAction={toast.patient ? () => setModal({ kind: "view", patient: toast.patient! }) : undefined}
+          onClose={closeToast}
+        />
       )}
     </div>
   );

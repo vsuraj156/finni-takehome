@@ -10,3 +10,38 @@ body {
   color: #0f172a;
   font-family: var(--font-sans), system-ui, sans-serif;
 }
+
+/* Row flash after adding/editing a patient. */
+@keyframes row-flash {
+  0%, 55% { background-color: #d1fae5; }
+  100% { background-color: transparent; }
+}
+.row-highlight {
+  background-color: #d1fae5;
+  animation: row-flash 4s ease-out forwards;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.toast-in { animation: toast-in 0.2s ease-out; }
+
+/* Border countdown: the outline shrinks over the toast's lifetime (5s, see toast.tsx),
+   then the card slides up and fades out. Hover/focus pauses the countdown. */
+@keyframes toast-countdown {
+  to { stroke-dashoffset: 100; }
+}
+.toast-countdown { animation: toast-countdown 5s linear forwards; }
+.toast-card:hover .toast-countdown,
+.toast-card:focus-within .toast-countdown { animation-play-state: paused; }
+
+@keyframes toast-out {
+  to { opacity: 0; transform: translateY(-14px) scale(0.96); }
+}
+.toast-out { animation: toast-out 0.28s cubic-bezier(0.4, 0, 1, 1) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .row-highlight { animation: none; background-color: #ecfdf5; }
+  .toast-in, .toast-out, .toast-countdown { animation: none; }
+}

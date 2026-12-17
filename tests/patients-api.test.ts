@@ -106,6 +106,39 @@ describe("GET /api/patients", () => {
   });
 });
 
+describe("GET /api/patients?focus=<id>", () => {
+  const ids: Record<string, string> = {};
+
+  beforeEach(async () => {
+    // Alpha..Echo by last name; Alpha/Charlie/Echo are ACTIVE.
+    for (const [last, status] of [["Alpha", "ACTIVE"], ["Bravo", "INQUIRY"], ["Charlie", "ACTIVE"], ["Delta", "INQUIRY"], ["Echo", "ACTIVE"]]) {
+      ids[last] = (await make({ lastName: last, status })).id;
+    }
+  });
+
+  const focus = async (id: string, qs = "") => (await get(`?pageSize=2&focus=${id}${qs}`)).json();
+
+  it("returns the page containing the patient", async () => {
+    expect((await focus(ids.Alpha)).page).toBe(1);
+    expect((await focus(ids.Bravo)).page).toBe(1);
+    const body = await focus(ids.Echo);
+    expect(body.page).toBe(3);
+    expect(body.data.map((p: { id: string }) => p.id)).toContain(ids.Echo);
+  });
+
+  it("respects sort order and filters", async () => {
+    // Descending: Echo, Delta | Charlie, Bravo | Alpha
+    expect((await focus(ids.Bravo, "&order=desc")).page).toBe(2);
+    // ACTIVE only: Alpha, Charlie | Echo
+    expect((await focus(ids.Echo, "&status=ACTIVE")).page).toBe(2);
+  });
+
+  it("ignores ids that are unknown or filtered out", async () => {
+    expect((await focus("nope")).page).toBe(1);
+    expect((await focus(ids.Bravo, "&status=ACTIVE&page=2")).page).toBe(2);
+  });
+});
+
 describe("GET/PATCH/DELETE /api/patients/:id", () => {
   it("fetches one patient", async () => {
     const { id } = await make();
