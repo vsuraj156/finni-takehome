@@ -6,7 +6,7 @@ Each patient tracks: first / middle / last name, date of birth, status (Inquiry,
 
 ## Run it
 
-Requires Node 20+.
+Requires Node 22.12+ (developed and tested on Node 24).
 
 ```bash
 npm install
