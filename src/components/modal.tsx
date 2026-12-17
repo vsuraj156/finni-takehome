@@ -8,17 +8,24 @@ export function Modal({
   onClose,
   children,
   wide,
+  dismissOnBackdrop = true,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   wide?: boolean;
+  /** Set false for forms, so a stray click outside can't throw away what was typed. */
+  dismissOnBackdrop?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+      // Focus the first field of a form (the browser would otherwise pick the close button).
+      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    }
     // No cleanup close(): unmounting removes the dialog from the top layer, and
     // calling close() would fire `close` -> onClose (breaks under StrictMode's remount).
   }, []);
@@ -28,7 +35,7 @@ export function Modal({
       ref={ref}
       aria-labelledby="modal-title"
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
+      onClick={(e) => dismissOnBackdrop && e.target === ref.current && onClose()}
       className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-2xl" : "max-w-md"} rounded-xl p-0 shadow-2xl backdrop:bg-slate-900/40 backdrop:backdrop-blur-[2px]`}
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">

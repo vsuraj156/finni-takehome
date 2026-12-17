@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiClientError, patientsApi, type ListResult } from "@/lib/client";
+import { formatAddress, formatAge, formatDob, fullName } from "@/lib/format";
 import { PATIENT_STATUSES, STATUS_LABELS, type Patient, type PatientStatus } from "@/lib/patient-schema";
 import { Modal } from "./modal";
 import { PatientForm } from "./patient-form";
@@ -16,21 +17,6 @@ type ModalState =
   | { kind: "create" }
   | { kind: "view" | "edit" | "delete"; patient: Patient }
   | null;
-
-const fullName = (p: Patient) => [p.firstName, p.middleName, p.lastName].filter(Boolean).join(" ");
-const formatDob = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
-const formatAddress = (p: Patient) =>
-  `${p.street}${p.street2 ? `, ${p.street2}` : ""}, ${p.city}, ${p.state} ${p.zip}`;
-
-function age(iso: string) {
-  const dob = new Date(`${iso}T00:00:00Z`);
-  const now = new Date();
-  let years = now.getUTCFullYear() - dob.getUTCFullYear();
-  const beforeBirthday = now.getUTCMonth() < dob.getUTCMonth() || (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() < dob.getUTCDate());
-  if (beforeBirthday) years--;
-  return years;
-}
 
 export function PatientsView() {
   const [search, setSearch] = useState("");
@@ -188,7 +174,7 @@ export function PatientsView() {
                       {p.lastName}, {p.firstName}{p.middleName ? ` ${p.middleName[0]}.` : ""}
                     </button>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDob(p.dateOfBirth)} <span className="text-slate-400">· {age(p.dateOfBirth)}y</span></td>
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDob(p.dateOfBirth)} <span className="text-slate-400">· {formatAge(p.dateOfBirth)}</span></td>
                   <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
                   <td className="hidden max-w-xs truncate px-4 py-3 text-slate-600 md:table-cell">{formatAddress(p)}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right">
@@ -226,7 +212,7 @@ export function PatientsView() {
       </div>
 
       {modal?.kind === "create" && (
-        <Modal title="Add patient" onClose={closeModal} wide>
+        <Modal title="Add patient" onClose={closeModal} wide dismissOnBackdrop={false}>
           <PatientForm
             onCancel={closeModal}
             onSubmit={async (values) => {
@@ -245,7 +231,7 @@ export function PatientsView() {
       )}
 
       {modal?.kind === "edit" && (
-        <Modal title="Edit patient" onClose={closeModal} wide>
+        <Modal title="Edit patient" onClose={closeModal} wide dismissOnBackdrop={false}>
           <PatientForm
             patient={modal.patient}
             onCancel={closeModal}
@@ -266,7 +252,7 @@ export function PatientsView() {
         <Modal title={fullName(modal.patient)} onClose={closeModal}>
           <dl className="space-y-3 text-sm">
             <Detail label="Status"><StatusBadge status={modal.patient.status} /></Detail>
-            <Detail label="Date of birth">{formatDob(modal.patient.dateOfBirth)} ({age(modal.patient.dateOfBirth)} years old)</Detail>
+            <Detail label="Date of birth">{formatDob(modal.patient.dateOfBirth)} ({formatAge(modal.patient.dateOfBirth, { long: true })})</Detail>
             <Detail label="Address">
               {modal.patient.street}{modal.patient.street2 && <><br />{modal.patient.street2}</>}<br />
               {modal.patient.city}, {modal.patient.state} {modal.patient.zip}

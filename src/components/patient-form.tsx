@@ -85,7 +85,7 @@ export function PatientForm({ patient, onSubmit, onCancel }: {
       <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-6">
         <legend className="sr-only">Patient</legend>
         <Field label="First name" error={errors.firstName?.message} className="sm:col-span-2">
-          <input {...register("firstName")} autoComplete="off" aria-invalid={!!errors.firstName} className={input} />
+          <input {...register("firstName")} data-autofocus autoComplete="off" aria-invalid={!!errors.firstName} className={input} />
         </Field>
         <Field label="Middle name" optional error={errors.middleName?.message} className="sm:col-span-2">
           <input {...register("middleName")} autoComplete="off" aria-invalid={!!errors.middleName} className={input} />
