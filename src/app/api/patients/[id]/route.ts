@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { errorResponse, readJson, serializePatient, validationError } from "@/lib/api";
+import { errorResponse, handle, readJson, serializePatient, validationError } from "@/lib/api";
 import { patientUpdateSchema } from "@/lib/patient-schema";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const notFound = () => errorResponse(404, "NOT_FOUND", "Patient not found");
+// A missing row on update/delete throws Prisma's P2025, which `handle` turns into a 404.
 
 // GET /api/patients/:id
-export async function GET(_req: Request, { params }: Ctx) {
+export const GET = handle<Ctx>(async (_req, { params }) => {
   const { id } = await params;
   const patient = await db.patient.findUnique({ where: { id } });
-  return patient ? NextResponse.json(serializePatient(patient)) : notFound();
-}
+  if (!patient) return errorResponse(404, "NOT_FOUND", "Patient not found");
+  return NextResponse.json(serializePatient(patient));
+});
 
 // PATCH /api/patients/:id  (partial update)
-export async function PATCH(req: Request, { params }: Ctx) {
+export const PATCH = handle<Ctx>(async (req, { params }) => {
   const { id } = await params;
   const body = await readJson(req);
   if (body === undefined) return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON");
@@ -24,26 +25,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) return validationError(parsed.error);
 
   const { dateOfBirth, ...rest } = parsed.data;
-  try {
-    const updated = await db.patient.update({
-      where: { id },
-      data: { ...rest, ...(dateOfBirth && { dateOfBirth: new Date(`${dateOfBirth}T00:00:00Z`) }) },
-    });
-    return NextResponse.json(serializePatient(updated));
-  } catch (err) {
-    if ((err as { code?: string }).code === "P2025") return notFound();
-    throw err;
-  }
-}
+  const updated = await db.patient.update({
+    where: { id },
+    data: { ...rest, ...(dateOfBirth && { dateOfBirth: new Date(`${dateOfBirth}T00:00:00Z`) }) },
+  });
+  return NextResponse.json(serializePatient(updated));
+});
 
 // DELETE /api/patients/:id
-export async function DELETE(_req: Request, { params }: Ctx) {
+export const DELETE = handle<Ctx>(async (_req, { params }) => {
   const { id } = await params;
-  try {
-    await db.patient.delete({ where: { id } });
-    return new NextResponse(null, { status: 204 });
-  } catch (err) {
-    if ((err as { code?: string }).code === "P2025") return notFound();
-    throw err;
-  }
-}
+  await db.patient.delete({ where: { id } });
+  return new NextResponse(null, { status: 204 });
+});

@@ -42,7 +42,7 @@ SQLite  (prisma/dev.db)
 | `PATCH` | `/api/patients/:id` | Partial update |
 | `DELETE` | `/api/patients/:id` | Delete |
 
-Errors share one shape: `{ "error": { "code", "message", "fields?" } }`. Validation failures return `400` with per-field messages, which the form shows next to the matching input. Missing records return `404`.
+Errors share one shape: `{ "error": { "code", "message", "fields?" } }`. Validation failures return `400` with per-field messages, which the form shows next to the matching input. Missing records return `404`. Anything unexpected returns a generic `500` (`INTERNAL_ERROR`) in the same shape; details go to the server log, not the response. A small `handle()` wrapper in `src/lib/api.ts` guarantees this for every route.
 
 Where things live:
 

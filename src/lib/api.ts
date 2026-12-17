@@ -36,3 +36,26 @@ export async function readJson(req: Request): Promise<unknown | undefined> {
     return undefined;
   }
 }
+
+const isPrismaNotFound = (err: unknown) => (err as { code?: string } | null)?.code === "P2025";
+
+/** Routes with no dynamic segment take just `(req)`; dynamic ones also take `{ params }`. */
+type RouteArgs<Ctx> = unknown extends Ctx ? [req: Request] : [req: Request, ctx: Ctx];
+
+/**
+ * Wrap a route handler so every failure leaves the API in its documented error
+ * shape: Prisma's "record not found" becomes a 404, anything unexpected becomes
+ * a generic 500 (details go to the server log, never to the client).
+ */
+export function handle<Ctx = unknown>(fn: (req: Request, ctx: Ctx) => Promise<Response>) {
+  return async (...args: RouteArgs<Ctx>): Promise<Response> => {
+    const [req, ctx] = args as [Request, Ctx];
+    try {
+      return await fn(req, ctx);
+    } catch (err) {
+      if (isPrismaNotFound(err)) return errorResponse(404, "NOT_FOUND", "Patient not found");
+      console.error(`Unhandled error in ${req.method} ${new URL(req.url).pathname}:`, err);
+      return errorResponse(500, "INTERNAL_ERROR", "Something went wrong on our side. Please try again.");
+    }
+  };
+}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { errorResponse, readJson, serializePatient, validationError } from "@/lib/api";
+import { errorResponse, handle, readJson, serializePatient, validationError } from "@/lib/api";
 import { PATIENT_STATUSES, patientInputSchema } from "@/lib/patient-schema";
 
 const SORT_FIELDS = ["lastName", "firstName", "dateOfBirth", "status", "createdAt"] as const;
@@ -19,7 +19,7 @@ const listQuerySchema = z.object({
 });
 
 // GET /api/patients?q=&status=&sort=&order=&page=&pageSize=&focus=
-export async function GET(req: Request) {
+export const GET = handle(async (req) => {
   const params = Object.fromEntries(new URL(req.url).searchParams);
   const parsed = listQuerySchema.safeParse(params);
   if (!parsed.success) return validationError(parsed.error);
@@ -77,10 +77,10 @@ export async function GET(req: Request) {
   ]);
 
   return NextResponse.json({ data: rows.map(serializePatient), total, page, pageSize });
-}
+});
 
 // POST /api/patients
-export async function POST(req: Request) {
+export const POST = handle(async (req) => {
   const body = await readJson(req);
   if (body === undefined) return errorResponse(400, "INVALID_JSON", "Request body must be valid JSON");
 
@@ -92,4 +92,4 @@ export async function POST(req: Request) {
     data: { ...rest, dateOfBirth: new Date(`${dateOfBirth}T00:00:00Z`) },
   });
   return NextResponse.json(serializePatient(created), { status: 201 });
-}
+});

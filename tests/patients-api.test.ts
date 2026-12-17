@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
 import { GET as list, POST as create } from "@/app/api/patients/route";
 import { DELETE as remove, GET as getOne, PATCH as update } from "@/app/api/patients/[id]/route";
@@ -172,5 +172,28 @@ describe("GET/PATCH/DELETE /api/patients/:id", () => {
 
   it("404s on updating an unknown id", async () => {
     expect((await update(json("PATCH", { status: "ACTIVE" }), ctx("nope"))).status).toBe(404);
+  });
+});
+
+describe("unexpected errors", () => {
+  it("returns the standard error shape with a generic 500 and no internals", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(db.patient, "findMany").mockRejectedValueOnce(new Error("secret db detail"));
+
+    const res = await get();
+    expect(res.status).toBe(500);
+    const body = await res.json();
+    expect(body.error.code).toBe("INTERNAL_ERROR");
+    expect(JSON.stringify(body)).not.toContain("secret db detail");
+    expect(log).toHaveBeenCalled(); // details go to the server log instead
+
+    vi.restoreAllMocks();
+  });
+
+  it("also covers the single-patient routes", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(db.patient, "findUnique").mockRejectedValueOnce(new Error("boom"));
+    expect((await getOne(json("GET"), ctx("any"))).status).toBe(500);
+    vi.restoreAllMocks();
   });
 });
