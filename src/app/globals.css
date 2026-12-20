@@ -45,3 +45,11 @@ body {
   .row-highlight { animation: none; background-color: #ecfdf5; }
   .toast-in, .toast-out, .toast-countdown { animation: none; }
 }
+
+/* Touch devices (e.g. a clinic iPad): 44px tap targets, and 16px form text so
+   iOS Safari doesn't zoom the page when a field is focused. */
+@media (pointer: coarse) {
+  button, input, select { min-height: 2.75rem; }
+  button { min-width: 2.75rem; }
+  input, select { font-size: 1rem; }
+}

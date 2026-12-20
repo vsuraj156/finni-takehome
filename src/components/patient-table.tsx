@@ -34,7 +34,7 @@ export function PatientTable({
               <SortableTh label="Name" active={sort === "lastName"} order={order} onClick={() => onSort("lastName")} />
               <SortableTh label="Date of birth" active={sort === "dateOfBirth"} order={order} onClick={() => onSort("dateOfBirth")} />
               <SortableTh label="Status" active={sort === "status"} order={order} onClick={() => onSort("status")} />
-              <th className="hidden px-4 py-3 md:table-cell">Address</th>
+              <th className="hidden px-4 py-3 lg:table-cell">Address</th>
               <th className="px-4 py-3"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -45,17 +45,20 @@ export function PatientTable({
               ))}</tr>
             ))}
             {result?.data.map((p) => (
-              <tr key={p.id} data-patient-id={p.id} className={p.id === highlightId ? "row-highlight" : "hover:bg-slate-50/70"}>
+              // Tapping anywhere on the row opens the patient; keyboard users use the name button.
+              <tr key={p.id} data-patient-id={p.id} onClick={() => onView(p)} className={`cursor-pointer ${p.id === highlightId ? "row-highlight" : "hover:bg-slate-50/70"}`}>
                 <td className="px-4 py-3">
-                  <button onClick={() => onView(p)} className="text-left font-medium text-slate-900 hover:text-indigo-600">
+                  <button className="text-left font-medium text-slate-900 hover:text-indigo-600">
                     {p.lastName}, {p.firstName}{p.middleName ? ` ${p.middleName[0]}.` : ""}
                   </button>
+                  {/* Below lg there's no room for an Address column, so it sits under the name. */}
+                  <p className="text-slate-500 lg:hidden">{formatAddress(p)}</p>
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDob(p.dateOfBirth)} <span className="text-slate-400">· {formatAge(p.dateOfBirth)}</span></td>
                 <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
-                <td className="hidden max-w-xs truncate px-4 py-3 text-slate-600 md:table-cell">{formatAddress(p)}</td>
+                <td className="hidden max-w-xs truncate px-4 py-3 text-slate-600 lg:table-cell">{formatAddress(p)}</td>
                 <td className="whitespace-nowrap px-4 py-3 text-right">
-                  <button onClick={() => onEdit(p)} className="rounded-md px-2 py-1 text-sm font-medium text-indigo-600 hover:bg-indigo-50">Edit</button>
+                  <button onClick={(e) => { e.stopPropagation(); onEdit(p); }} className="rounded-md px-2 py-1 text-sm font-medium text-indigo-600 hover:bg-indigo-50">Edit</button>
                 </td>
               </tr>
             ))}

@@ -31,7 +31,7 @@ React UI (client components)
 REST API  (Next.js route handlers: src/app/api/patients)
    │  Zod validation → Prisma
    ▼
-SQLite  (prisma/dev.db)
+SQLite  (./dev.db)
 ```
 
 | Method | Path | Purpose |
@@ -72,6 +72,8 @@ Where things live:
 **Blank optional fields become `null`**, and on `PATCH` an omitted field is left alone while an empty string clears it.
 
 **Delete is a hard delete** with a confirmation step. The confirmation suggests marking the patient Churned instead. A real system would likely soft-delete or archive and keep an audit trail.
+
+**iPad first-class.** Clinics often use an iPad during appointments, so the layout is checked in portrait and landscape: below 1024px the address moves under the name (no sideways scrolling), tapping anywhere on a row opens the patient, and on touch devices controls grow to 44px with 16px form text so Safari doesn't zoom on focus.
 
 **UI.** Plain Tailwind and a native `<dialog>` for modals (focus trap, Escape and backdrop-click for free) rather than pulling in a component library for one list page and one form. There are loading skeletons, empty states, an error banner with retry, toasts, labelled inputs, and `aria-sort` / `aria-pressed` on the table and filter controls.
 
