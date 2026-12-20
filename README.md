@@ -14,8 +14,10 @@ npm run db:setup   # generates the Prisma client, creates the SQLite DB, seeds 1
 npm run dev        # http://localhost:3000
 ```
 
+Re-running `db:setup` or `db:seed` deletes existing patients and restores the 15 seed records.
+
 ```bash
-npm test           # API tests (Vitest, run against a throwaway SQLite file)
+npm test           # schema, API, and format tests (Vitest; API tests use a throwaway SQLite file)
 npm run lint
 npm run build
 ```
@@ -51,7 +53,7 @@ Where things live:
 - `src/app/api/**` — route handlers. `src/lib/api.ts` has response/error helpers.
 - `src/components/**` — UI. `patients-view.tsx` is the list page; `patient-form.tsx` is the add/edit form.
 - `prisma/` — schema, migration, seed.
-- `tests/` — API tests.
+- `tests/` — schema, API, and format tests.
 
 ## Decisions and assumptions
 
@@ -59,9 +61,13 @@ Where things live:
 
 **Status is an enum**, stored in the DB and validated in the API, so invalid statuses can't be saved.
 
+**Middle name is optional.** First and last name are required. The prompt asked to track middle name; many patients don't have one.
+
 **Address is split into fields** (street, optional unit, city, state, ZIP) rather than one string. It validates better, and it makes searching by city or ZIP possible. US addresses only, with a state dropdown and a ZIP / ZIP+4 check.
 
 **Date of birth is a calendar date, not a timestamp.** It's stored at UTC midnight and sent over the API as `YYYY-MM-DD`, then formatted in UTC in the UI. This avoids the off-by-one-day bug you get when a timezone shifts a birthday. The API rejects future dates, impossible dates like Feb 31, and anything before 1900.
+
+**Age is shown in pediatric form.** Years from age 2, months before that, and `<1mo` / "newborn" under one month. The seed data is children, which matches a pediatric clinic.
 
 **Validation happens on both sides.** The form gives instant feedback, but the API is the source of truth and re-validates everything. If the server rejects something, those messages are mapped back onto the form fields.
 
